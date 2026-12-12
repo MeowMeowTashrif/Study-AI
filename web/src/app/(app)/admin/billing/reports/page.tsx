@@ -63,7 +63,7 @@ export default function ReportsPage() {
       ) : (
         <>
           <section aria-label="Totals" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Total i={0} label="Net revenue" value={r.totals.net_revenue} note={`${taka(r.totals.gross_revenue)} gross · ${taka(r.totals.refunds)} refunded`} />
+            <Total i={0} label="Net revenue" value={r.totals.net_revenue} note={`${taka(r.totals.gross_revenue)} gross${r.totals.institution_revenue ? ` (${taka(r.totals.institution_revenue)} institutions)` : ""} · ${taka(r.totals.refunds)} refunded`} />
             <Total i={1} label="Expenses" value={r.totals.total_expenses} note={`${taka(r.totals.discounts)} given in coupon discounts`} />
             <Total i={2} label="Profit" value={r.totals.profit} note={r.totals.margin === null ? "No revenue yet" : `${r.totals.margin}% margin`} negative={r.totals.profit < 0} />
             <Total i={3} label="New paying students" value={r.totals.new_paying_students} note={`${r.totals.transactions} paid transactions`} plain />
@@ -108,6 +108,7 @@ export default function ReportsPage() {
                   <TableRow>
                     <TableHead>Period</TableHead>
                     <TableHead className="text-right">Gross</TableHead>
+                    <TableHead className="hidden text-right lg:table-cell">of which institutions</TableHead>
                     <TableHead className="text-right">Refunds</TableHead>
                     <TableHead className="text-right">Net</TableHead>
                     {EXPENSE_CATEGORIES.map((c) => (
@@ -123,6 +124,7 @@ export default function ReportsPage() {
                     <TableRow key={x.label}>
                       <TableCell className="font-medium text-ink">{x.label}</TableCell>
                       <TableCell className="text-right tabular-nums">{taka(x.gross_revenue)}</TableCell>
+                      <TableCell className="hidden text-right tabular-nums text-muted lg:table-cell">{x.institution_revenue ? taka(x.institution_revenue) : "—"}</TableCell>
                       <TableCell className="text-right tabular-nums text-muted">{x.refunds ? `−${taka(x.refunds)}` : "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">{taka(x.net_revenue)}</TableCell>
                       {EXPENSE_CATEGORIES.map((c) => (
@@ -138,6 +140,7 @@ export default function ReportsPage() {
                   <TableRow>
                     <TableCell className="font-semibold">Total</TableCell>
                     <TableCell className="text-right tabular-nums">{taka(r.totals.gross_revenue)}</TableCell>
+                    <TableCell className="hidden text-right tabular-nums lg:table-cell">{taka(r.totals.institution_revenue)}</TableCell>
                     <TableCell className="text-right tabular-nums">{r.totals.refunds ? `−${taka(r.totals.refunds)}` : "—"}</TableCell>
                     <TableCell className="text-right tabular-nums">{taka(r.totals.net_revenue)}</TableCell>
                     {EXPENSE_CATEGORIES.map((c) => (

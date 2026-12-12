@@ -160,8 +160,15 @@ class InvoiceOut(BaseModel):
     refunded_at: datetime | None
 
 
+class InstitutionCover(BaseModel):
+    institution_name: str
+    plan_name: str
+    ends_on: date
+
+
 class BillingMeOut(BaseModel):
     plan: PlanOut | None  # None until plans are seeded
+    institution: InstitutionCover | None = None  # a licence that gives this student a plan
     subscription: SubscriptionOut | None
     ai_daily_limit: int
     payments: list[PaymentOut]
@@ -212,6 +219,15 @@ class RevenueOverviewOut(BaseModel):
     gross_profit_30d: int
     ai_cost_per_student_30d: float | None
     students: int
+    student_mrr: int
+    institution_mrr: int  # running, paid licences: amount / term in months
+    institutions_active: int
+    licensed_seats: int
+    seats_used: int
+    licenses_unpaid: int
+    licenses_expiring_30d: int
+    institution_revenue_30d: int
+    partners_active: int
     plans: list[PlanBreakdown]
     daily_revenue: list[dict]  # [{"date": "2026-12-01", "amount": 398}] for the last 30 days (Bangladesh days)
 
@@ -290,6 +306,7 @@ class ScholarshipIn(BaseModel):
     plan_slug: Slug
     months: Annotated[int, Field(ge=1, le=24)]
     sponsor: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] | None = None
+    partner_id: str | None = None  # a partner sponsors it; its name becomes the sponsor
     note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
 
 
@@ -300,6 +317,7 @@ class ScholarshipOut(BaseModel):
     plan_name: str
     months: int
     sponsor: str | None
+    partner_id: str | None = None
     note: str | None
     starts_at: datetime | None
     ends_at: datetime | None

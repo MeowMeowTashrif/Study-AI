@@ -37,8 +37,8 @@ PLANS = [
     {
         "slug": "institution", "name": "Institution", "tagline": "For schools, colleges and universities.",
         "price_monthly": 0, "price_yearly": 0, "contact_sales": True,
-        "features": [f("Bulk student accounts"), f("Teacher dashboard and course authoring"), f("Institutional analytics", True),
-                     f("Admin controls and licence management", True), f("Custom learning programmes")],
+        "features": [f("Bulk student accounts"), f("Teacher dashboard and course authoring"), f("Institutional analytics"),
+                     f("Admin controls and licence management"), f("Custom learning programmes")],
     },
 ]
 

@@ -17,7 +17,7 @@ from app.core.config import get_settings
 from app.core.deps import AdminUser, CurrentUser, DbSession, StudentUser
 from app.core.errors import ApiError
 from app.core.rate_limit import client_ip, rate_limit
-from app.models import AuditLog, Coupon, CouponRedemption, Expense, Invoice, Payment, ScholarshipGrant, Subscription, SubscriptionPlan, User
+from app.models import AuditLog, Coupon, CouponRedemption, Expense, InstitutionLicense, Invoice, Partner, Payment, ScholarshipGrant, Subscription, SubscriptionPlan, User
 from app.models.enums import ExpenseCategory, PaymentProvider, PaymentStatus, Role, SubscriptionStatus
 from app.schemas.billing import (
     AdminPaymentOut,
@@ -30,6 +30,7 @@ from app.schemas.billing import (
     ExpenseIn,
     ExpenseOut,
     ExpenseUpdate,
+    InstitutionCover,
     InvoiceOut,
     PaymentOut,
     PlanAdminOut,
@@ -118,11 +119,15 @@ def list_plans(db: DbSession):
 def billing_me(user: StudentUser, db: DbSession):
     s = get_settings()
     sub = svc.current_subscription(db, user.id)
-    plan = sub.plan if sub else svc.plan_by_slug(db, svc.FREE_SLUG)
+    plan = svc.effective_plan(db, user)
+    from app.services.institutions import covering_license
+
+    lic = covering_license(db, user)
     payments = db.scalars(select(Payment).where(Payment.user_id == user.id).order_by(Payment.created_at.desc()).limit(50)).all()
     inv = _invoice_ids(db, [p.id for p in payments])
     return BillingMeOut(
         plan=plan_out(plan) if plan else None, subscription=sub_out(db, sub) if sub else None,
+        institution=InstitutionCover(institution_name=lic.institution.name, plan_name=lic.plan.name, ends_on=lic.ends_on) if lic else None,
         ai_daily_limit=svc.ai_daily_limit(db, user), payments=[PaymentOut(**payment_out(p, inv.get(p.id))) for p in payments],
         test_mode=s.payments_test_mode, payments_enabled=s.payments_enabled,
     )
@@ -303,10 +308,16 @@ def revenue_overview(admin: AdminUser, db: DbSession):
         key = revenue.local_day(paid_at).isoformat()
         if key in daily:
             daily[key] += amount
+    for amount, paid_at in db.execute(select(InstitutionLicense.amount, InstitutionLicense.paid_at).where(
+            InstitutionLicense.paid_at >= now - timedelta(days=31))):
+        key = revenue.local_day(paid_at).isoformat()
+        if key in daily:
+            daily[key] += amount
 
     by_plan = revenue.monthly_value_by_plan(db)
     plans = db.scalars(select(SubscriptionPlan).order_by(SubscriptionPlan.order_index)).all()
     total = int(db.scalar(select(func.coalesce(func.sum(Payment.amount), 0)).where(Payment.status == PaymentStatus.paid)) or 0)
+    total += int(db.scalar(select(func.coalesce(func.sum(InstitutionLicense.amount), 0)).where(InstitutionLicense.paid_at.is_not(None))) or 0)
     return RevenueOverviewOut(
         currency="BDT", test_mode=s.payments_test_mode, provider=s.payment_provider, total_revenue=total,
         active_subscribers=k["paying_subscribers"] + k["sponsored_subscribers"],
@@ -319,7 +330,9 @@ def revenue_overview(admin: AdminUser, db: DbSession):
         daily_revenue=[{"date": d, "amount": a} for d, a in daily.items()],
         **{key: k[key] for key in ("revenue_30d", "mrr", "arr", "arpu", "paying_subscribers", "sponsored_subscribers",
                                    "conversion_rate", "churn_rate_30d", "new_paying_30d", "cac_30d", "ltv", "refunds_30d",
-                                   "discounts_30d", "expenses_30d", "gross_profit_30d", "ai_cost_per_student_30d", "students")},
+                                   "discounts_30d", "expenses_30d", "gross_profit_30d", "ai_cost_per_student_30d", "students",
+                                   "student_mrr", "institution_mrr", "institutions_active", "licensed_seats", "seats_used",
+                                   "licenses_unpaid", "licenses_expiring_30d", "institution_revenue_30d", "partners_active")},
     )
 
 
@@ -400,7 +413,7 @@ def scholarship_out(db, g: ScholarshipGrant) -> ScholarshipOut:
     end = aware(sub.ended_at or sub.current_period_end) if sub else None
     status = "revoked" if g.revoked_at else ("active" if sub and sub.status == SubscriptionStatus.active and end and end > datetime.now(UTC) else "ended")
     return ScholarshipOut(id=str(g.id), student_name=u.full_name, student_email=u.email, plan_name=g.plan.name, months=g.months,
-                          sponsor=g.sponsor, note=g.note, starts_at=aware(sub.current_period_start) if sub else None, ends_at=end,
+                          sponsor=g.sponsor, partner_id=str(g.partner_id) if g.partner_id else None, note=g.note, starts_at=aware(sub.current_period_start) if sub else None, ends_at=end,
                           status=status, created_at=aware(g.created_at))
 
 
@@ -417,7 +430,17 @@ def grant_scholarship(body: ScholarshipIn, request: Request, admin: AdminUser, d
     plan = svc.plan_by_slug(db, body.plan_slug)
     if not plan:
         raise ApiError(404, "plan_not_found", "That plan doesn't exist.")
-    g = svc.grant_scholarship(db, admin, student, plan, body.months, body.sponsor, body.note)
+    partner = None
+    if body.partner_id:
+        try:
+            partner = db.get(Partner, uuid.UUID(body.partner_id))
+        except ValueError:
+            partner = None
+        if not partner:
+            raise ApiError(404, "partner_not_found", "Partner not found.", details=[{"field": "partner_id", "message": "Pick a partner"}])
+    g = svc.grant_scholarship(db, admin, student, plan, body.months, partner.name if partner else body.sponsor, body.note)
+    if partner:
+        g.partner_id = partner.id
     _audit_any(db, request, admin, "scholarship.grant", "user", str(student.id),
                {"plan": plan.slug, "months": body.months, "sponsor": g.sponsor})
     db.commit()

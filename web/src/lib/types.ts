@@ -946,6 +946,8 @@ export interface BillingMe {
   payments: Payment[];
   test_mode: boolean;
   payments_enabled: boolean;
+  /** A licence from the student's institution that gives them a plan. */
+  institution: { institution_name: string; plan_name: string; ends_on: string } | null;
 }
 
 export interface Checkout {
@@ -1012,6 +1014,15 @@ export interface RevenueOverview {
   gross_profit_30d: number;
   ai_cost_per_student_30d: number | null;
   students: number;
+  student_mrr: number;
+  institution_mrr: number;
+  institutions_active: number;
+  licensed_seats: number;
+  seats_used: number;
+  licenses_unpaid: number;
+  licenses_expiring_30d: number;
+  institution_revenue_30d: number;
+  partners_active: number;
   plans: { slug: string; name: string; active_subscribers: number; mrr: number }[];
   daily_revenue: { date: string; amount: number }[];
 }
@@ -1043,6 +1054,7 @@ export interface Scholarship {
   plan_name: string;
   months: number;
   sponsor: string | null;
+  partner_id: string | null;
   note: string | null;
   starts_at: string | null;
   ends_at: string | null;
@@ -1076,6 +1088,7 @@ export interface ReportRow {
   start: string;
   end: string;
   gross_revenue: number;
+  institution_revenue: number;
   refunds: number;
   net_revenue: number;
   discounts: number;
@@ -1093,4 +1106,182 @@ export interface RevenueReport {
   currency: string;
   rows: ReportRow[];
   totals: Omit<ReportRow, "label" | "start" | "end">;
+}
+
+// ---------- institutions (Business & Revenue phase 3) ----------
+
+export type InstitutionKind = "school" | "college" | "university" | "madrasa" | "coaching" | "other";
+export type InstitutionStatus = "pending" | "verified" | "suspended";
+export type MemberRole = "student" | "teacher" | "admin";
+export type LicenseState = "scheduled" | "active" | "expired" | "canceled";
+export type PartnerKind = "corporate" | "ngo" | "institution" | "government" | "other";
+export type PartnerStatus = "prospect" | "active" | "inactive";
+
+export const INSTITUTION_KINDS: { value: InstitutionKind; label: string }[] = [
+  { value: "school", label: "School" },
+  { value: "college", label: "College" },
+  { value: "university", label: "University" },
+  { value: "madrasa", label: "Madrasa" },
+  { value: "coaching", label: "Coaching centre" },
+  { value: "other", label: "Other" },
+];
+
+export const PARTNER_KINDS: { value: PartnerKind; label: string }[] = [
+  { value: "corporate", label: "Corporate" },
+  { value: "ngo", label: "NGO" },
+  { value: "institution", label: "Educational institution" },
+  { value: "government", label: "Government" },
+  { value: "other", label: "Other" },
+];
+
+export interface InstitutionSummary {
+  id: string;
+  name: string;
+  kind: InstitutionKind;
+  district: string | null;
+  status: InstitutionStatus;
+}
+
+export interface License {
+  id: string;
+  institution_id: string;
+  institution_name: string;
+  plan_slug: string;
+  plan_name: string;
+  seats: number;
+  seats_used: number;
+  amount: number;
+  currency: string;
+  starts_on: string;
+  ends_on: string;
+  days_left: number;
+  state: LicenseState;
+  contract_ref: string | null;
+  note: string | null;
+  paid_at: string | null;
+  payment_method: string | null;
+  payment_ref: string | null;
+  invoice_number: string | null;
+  renewed_from_id: string | null;
+  created_at: string;
+}
+
+export interface InstitutionAdmin extends InstitutionSummary {
+  website: string | null;
+  contact_name: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  notes: string | null;
+  verified_at: string | null;
+  join_code: string | null;
+  students: number;
+  staff: number;
+  pending_invites: number;
+  license: License | null;
+  created_at: string;
+}
+
+export interface StaffMember {
+  user_id: string;
+  full_name: string;
+  email: string | null;
+  role: MemberRole;
+  joined_at: string;
+}
+
+export interface InstitutionDetail extends InstitutionAdmin {
+  licenses: License[];
+  staff_members: StaffMember[];
+}
+
+export interface InstitutionAssignment {
+  id: string;
+  course_id: string;
+  course_title: string;
+  course_slug: string;
+  lesson_count: number;
+  note: string | null;
+  due_on: string | null;
+  students: number;
+  started: number;
+  completed: number;
+  created_at: string;
+}
+
+export interface InstitutionMe {
+  membership: {
+    institution: InstitutionSummary;
+    role: MemberRole;
+    joined_at: string;
+    plan_name: string | null;
+    license_ends_on: string | null;
+    assignments: { id: string; course_title: string; course_slug: string; note: string | null; due_on: string | null; completed: boolean }[];
+  } | null;
+  invites: { id: string; institution: InstitutionSummary; role: MemberRole; created_at: string }[];
+  can_manage: boolean;
+}
+
+export interface PortalOverview {
+  institution: InstitutionSummary;
+  my_role: MemberRole | "platform_admin";
+  join_code: string | null;
+  license: License | null;
+  licenses: License[];
+  students: number;
+  active_7d: number;
+  lessons_30d: number;
+  avg_assessment: number | null;
+  courses_completed: number;
+  daily_lessons: DayCount[];
+  assignments: InstitutionAssignment[];
+}
+
+export interface PortalStudentRow extends StudentRow {
+  class_or_year: string | null;
+  assignments_done: number;
+}
+
+export interface PendingInvite {
+  id: string;
+  email: string;
+  role: MemberRole;
+  status: "pending" | "accepted" | "declined" | "revoked";
+  created_at: string;
+}
+
+export interface PortalMembers {
+  staff: StaffMember[];
+  invites: PendingInvite[];
+}
+
+export interface BulkInviteResult {
+  invited: string[];
+  skipped: { email: string; reason: string }[];
+  seats_left: number | null;
+}
+
+export interface LicenseInvoice {
+  license: License;
+  institution: InstitutionSummary;
+  billed_to: string | null;
+  billed_email: string | null;
+}
+
+export interface Partner {
+  id: string;
+  name: string;
+  kind: PartnerKind;
+  status: PartnerStatus;
+  contact_name: string | null;
+  contact_email: string | null;
+  website: string | null;
+  agreement_start: string | null;
+  agreement_end: string | null;
+  committed_amount: number;
+  notes: string | null;
+  institution_id: string | null;
+  institution_name: string | null;
+  scholarships: number;
+  scholarships_active: number;
+  created_at: string;
 }

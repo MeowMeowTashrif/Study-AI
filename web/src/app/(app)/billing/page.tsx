@@ -169,7 +169,11 @@ function CurrentPlan({ data, onChange }: { data: BillingMe; onChange: () => void
           <CardTitle as="h2" className="text-2xl tracking-tight">{data.plan?.name ?? "Free Student"}</CardTitle>
         </CardHeader>
         <CardContent>
-          {sub?.sponsored ? (
+          {data.institution && (!sub || data.plan?.name === data.institution.plan_name) ? (
+            <AnimatedBadge status="info" size="sm">
+              From {data.institution.institution_name} · until {dateFmt.format(new Date(`${data.institution.ends_on}T12:00:00+06:00`))}
+            </AnimatedBadge>
+          ) : sub?.sponsored ? (
             <AnimatedBadge status="info" size="sm">
               Scholarship{sub.sponsor ? ` · sponsored by ${sub.sponsor}` : ""}
             </AnimatedBadge>

@@ -156,6 +156,48 @@ class ExpenseCategory(StrEnum):
     other = "other"
 
 
+class InstitutionKind(StrEnum):
+    school = "school"
+    college = "college"
+    university = "university"
+    madrasa = "madrasa"
+    coaching = "coaching"
+    other = "other"
+
+
+class InstitutionStatus(StrEnum):
+    pending = "pending"  # registered, not yet checked by an IccheGhuri admin
+    verified = "verified"
+    suspended = "suspended"
+
+
+class MemberRole(StrEnum):
+    student = "student"  # takes a licence seat
+    teacher = "teacher"
+    admin = "admin"  # institution admin: invites members, sees licences and invoices
+
+
+class InviteStatus(StrEnum):
+    pending = "pending"
+    accepted = "accepted"
+    declined = "declined"
+    revoked = "revoked"
+
+
+class PartnerKind(StrEnum):
+    corporate = "corporate"
+    ngo = "ngo"
+    institution = "institution"
+    government = "government"
+    other = "other"
+
+
+class PartnerStatus(StrEnum):
+    prospect = "prospect"
+    active = "active"
+    inactive = "inactive"
+
+
 def str_enum(enum_cls: type[StrEnum], name: str) -> SAEnum:
     return SAEnum(
         enum_cls,

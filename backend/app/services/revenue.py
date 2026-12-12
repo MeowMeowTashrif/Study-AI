@@ -13,6 +13,9 @@ Definitions (all amounts BDT)
 - CAC: marketing expenses / new paying students, over the same 30 days.
 - LTV: ARPU / monthly churn.
 - AI cost per student: AI API expenses (30 days) / all students.
+- Institutions (phase 3): a paid licence counts as revenue on the day it is paid. Its MRR is the contract amount
+  over the term in months, while the licence runs. Total MRR = student MRR + institution MRR; ARPU stays per
+  paying student.
 """
 
 import calendar
@@ -26,8 +29,8 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import Expense, Payment, Subscription, User
-from app.models.enums import ExpenseCategory, PaymentStatus, Role, SubscriptionStatus
+from app.models import Expense, InstitutionLicense, Partner, Payment, Subscription, User
+from app.models.enums import ExpenseCategory, PartnerStatus, PaymentStatus, Role, SubscriptionStatus
 from app.services.billing import aware, monthly_values
 
 DHAKA = timezone(timedelta(hours=6))
@@ -57,8 +60,10 @@ def kpis(db: Session) -> dict:
                                                    Subscription.current_period_end > now)).all()
     values = monthly_values(db, list(active))
     paying_now = {s.user_id for s in active if not s.sponsored}
-    mrr = sum(values.values())
-    arpu = mrr / len(paying_now) if paying_now else 0.0
+    student_mrr = sum(values.values())
+    arpu = student_mrr / len(paying_now) if paying_now else 0.0
+    inst = institution_kpis(db, window)
+    mrr = student_mrr + inst["institution_mrr_exact"]
 
     # Paid access that ended in the window: ended early (cancel/refund) or ran out (expiry is marked lazily).
     ended = db.scalars(select(Subscription).where(Subscription.sponsored.is_(False), or_(
@@ -84,7 +89,7 @@ def kpis(db: Session) -> dict:
         return int(db.scalar(q) or 0)
 
     revenue_30d = int(db.scalar(select(func.coalesce(func.sum(Payment.amount), 0)).where(
-        Payment.status == PaymentStatus.paid, Payment.paid_at >= window)) or 0)
+        Payment.status == PaymentStatus.paid, Payment.paid_at >= window)) or 0) + inst["institution_revenue_30d"]
     refunds_30d = int(db.scalar(select(func.coalesce(func.sum(Payment.amount), 0)).where(
         Payment.status == PaymentStatus.refunded, Payment.refunded_at >= window)) or 0)
     discounts_30d = int(db.scalar(select(func.coalesce(func.sum(Payment.discount_amount), 0)).where(
@@ -102,7 +107,34 @@ def kpis(db: Session) -> dict:
         "revenue_30d": revenue_30d, "refunds_30d": refunds_30d, "discounts_30d": discounts_30d,
         "expenses_30d": expenses_30d, "gross_profit_30d": revenue_30d - expenses_30d,
         "ai_cost_per_student_30d": round(ai / students, 2) if students else None,
-        "students": students,
+        "students": students, "student_mrr": round(student_mrr),
+        **{k: v for k, v in inst.items() if k != "institution_mrr_exact"},
+    }
+
+
+def institution_kpis(db: Session, window: datetime) -> dict:
+    from app.services.institutions import monthly_value, seat_counts, today
+
+    on = today()
+    running = db.scalars(select(InstitutionLicense).where(
+        InstitutionLicense.canceled_at.is_(None), InstitutionLicense.starts_on <= on, InstitutionLicense.ends_on >= on)).all()
+    current: dict[uuid.UUID, InstitutionLicense] = {}
+    for lic in running:  # one licence per institution: the latest to start
+        if lic.institution_id not in current or lic.starts_on > current[lic.institution_id].starts_on:
+            current[lic.institution_id] = lic
+    mrr = sum(monthly_value(lic) for lic in current.values())
+    used = seat_counts(db, list(current))
+    soon = on + timedelta(days=30)
+    return {
+        "institution_mrr_exact": mrr, "institution_mrr": round(mrr),
+        "institutions_active": len(current),
+        "licensed_seats": sum(lic.seats for lic in current.values()),
+        "seats_used": sum(min(used.get(i, 0), lic.seats) for i, lic in current.items()),
+        "licenses_unpaid": sum(1 for lic in current.values() if not lic.paid_at),
+        "licenses_expiring_30d": sum(1 for lic in current.values() if lic.ends_on <= soon),
+        "institution_revenue_30d": int(db.scalar(select(func.coalesce(func.sum(InstitutionLicense.amount), 0)).where(
+            InstitutionLicense.paid_at >= window)) or 0),
+        "partners_active": db.scalar(select(func.count()).select_from(Partner).where(Partner.status == PartnerStatus.active)) or 0,
     }
 
 
@@ -130,6 +162,7 @@ class Period:
     gross: int = 0
     refunds: int = 0
     discounts: int = 0
+    institutions: int = 0  # licence payments, included in gross
     transactions: int = 0
     new_paying: int = 0
     expenses: dict[str, int] = field(default_factory=lambda: {c.value: 0 for c in ExpenseCategory})
@@ -139,7 +172,7 @@ class Period:
         spent = sum(self.expenses.values())
         return {
             "label": self.label, "start": self.start.isoformat(), "end": (self.end - timedelta(days=1)).isoformat(),
-            "gross_revenue": self.gross, "refunds": self.refunds, "net_revenue": net, "discounts": self.discounts,
+            "gross_revenue": self.gross, "institution_revenue": self.institutions, "refunds": self.refunds, "net_revenue": net, "discounts": self.discounts,
             "transactions": self.transactions, "new_paying_students": self.new_paying,
             "expenses": self.expenses, "total_expenses": spent, "profit": net - spent, "margin": pct(net - spent, net),
         }
@@ -168,6 +201,12 @@ def report(db: Session, kind: str, year: int) -> dict:
             p.gross += amount
             p.discounts += discount
             p.transactions += 1
+    for amount, paid_at in db.execute(select(InstitutionLicense.amount, InstitutionLicense.paid_at).where(
+            InstitutionLicense.paid_at >= lo, InstitutionLicense.paid_at < hi)):
+        if p := find(local_day(paid_at)):
+            p.gross += amount
+            p.institutions += amount
+            p.transactions += 1
     for amount, refunded_at in db.execute(select(Payment.amount, Payment.refunded_at).where(
             Payment.status == PaymentStatus.refunded, Payment.refunded_at >= lo, Payment.refunded_at < hi)):
         if p := find(local_day(refunded_at)):
@@ -182,7 +221,7 @@ def report(db: Session, kind: str, year: int) -> dict:
             p.expenses[cat.value] += amount
 
     out = [p.row() for p in rows]
-    keys = ("gross_revenue", "refunds", "net_revenue", "discounts", "transactions", "new_paying_students", "total_expenses", "profit")
+    keys = ("gross_revenue", "institution_revenue", "refunds", "net_revenue", "discounts", "transactions", "new_paying_students", "total_expenses", "profit")
     totals = {k: sum(r[k] for r in out) for k in keys}
     totals["expenses"] = {c.value: sum(r["expenses"][c.value] for r in out) for c in ExpenseCategory}
     totals["margin"] = pct(totals["profit"], totals["net_revenue"])
@@ -193,10 +232,10 @@ def report_csv(data: dict) -> str:
     cats = [c.value for c in ExpenseCategory]
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["Period", "From", "To", "Gross revenue", "Refunds", "Net revenue", "Discounts given", "Paid transactions",
+    w.writerow(["Period", "From", "To", "Gross revenue", "Institution licences", "Refunds", "Net revenue", "Discounts given", "Paid transactions",
                 "New paying students", *[f"Expense: {c}" for c in cats], "Total expenses", "Profit", "Margin %"])
     for r in [*data["rows"], {**data["totals"], "label": "Total", "start": "", "end": ""}]:
-        w.writerow([r["label"], r["start"], r["end"], r["gross_revenue"], r["refunds"], r["net_revenue"], r["discounts"],
+        w.writerow([r["label"], r["start"], r["end"], r["gross_revenue"], r["institution_revenue"], r["refunds"], r["net_revenue"], r["discounts"],
                     r["transactions"], r["new_paying_students"], *[r["expenses"][c] for c in cats], r["total_expenses"],
                     r["profit"], "" if r["margin"] is None else r["margin"]])
     return buf.getvalue()

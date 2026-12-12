@@ -154,6 +154,7 @@ class ScholarshipGrant(IdMixin, TimestampMixin, Base):
     subscription_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("subscriptions.id", ondelete="SET NULL"))
     months: Mapped[int] = mapped_column(Integer)
     sponsor: Mapped[str | None] = mapped_column(String(120))  # e.g. an NGO or company
+    partner_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("partners.id", ondelete="SET NULL"), index=True)
     note: Mapped[str | None] = mapped_column(String(300))
     granted_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

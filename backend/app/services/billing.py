@@ -74,12 +74,27 @@ def current_subscription(db: Session, user_id: uuid.UUID) -> Subscription | None
     return sub
 
 
+def plan_rank(plan: SubscriptionPlan) -> tuple[int, int]:
+    """Higher is better: the AI allowance first (no limit = the global cap, the most), then the monthly price."""
+    limit = (plan.limits or {}).get("ai_messages_per_day")
+    return (limit if isinstance(limit, int) and limit > 0 else 10**9, plan.price_monthly)
+
+
+def institution_plan(db: Session, user: User) -> SubscriptionPlan | None:
+    from app.services.institutions import covering_license  # institutions imports this module
+
+    lic = covering_license(db, user)
+    return lic.plan if lic else None
+
+
 def effective_plan(db: Session, user: User) -> SubscriptionPlan | None:
-    """The plan whose limits apply: the active paid plan, else Free. None when plans have not been seeded."""
+    """The plan whose limits apply: the better of the student's own plan and their institution's licence plan,
+    else Free. None when plans have not been seeded."""
     if user.role == Role.student:
         sub = current_subscription(db, user.id)
-        if sub:
-            return sub.plan
+        plans = [p for p in (sub.plan if sub else None, institution_plan(db, user)) if p]
+        if plans:
+            return max(plans, key=plan_rank)
     return plan_by_slug(db, FREE_SLUG)
 
 
@@ -175,6 +190,9 @@ def start_checkout(db: Session, user: User, plan: SubscriptionPlan, cycle: Billi
     sub = current_subscription(db, user.id)
     if sub and sub.sponsored:
         raise ApiError(409, "scholarship_active", "You have a scholarship plan right now. You can buy a plan once it ends.")
+    covered = institution_plan(db, user)
+    if covered and plan_rank(plan) <= plan_rank(covered):
+        raise ApiError(409, "institution_covered", f"Your institution's licence already gives you {covered.name}.")
     q = quote(db, user, plan, cycle, coupon_code)
     payment = Payment(user_id=user.id, plan_id=plan.id, billing_cycle=cycle, amount=q.amount, list_amount=q.list_amount,
                       discount_amount=q.discount, coupon_id=q.coupon.id if q.coupon else None, currency=plan.currency,

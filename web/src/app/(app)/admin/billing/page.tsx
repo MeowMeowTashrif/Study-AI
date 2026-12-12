@@ -43,7 +43,7 @@ export default function AdminBillingPage() {
 
       <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi i={0} icon={Banknote} label="Total revenue" value={o.total_revenue} money note={`${taka(o.revenue_30d)} in the last 30 days`} />
-        <Kpi i={1} icon={Repeat} label="Monthly recurring (MRR)" value={o.mrr} money note={`ARR ${taka(o.arr)}`} />
+        <Kpi i={1} icon={Repeat} label="Monthly recurring (MRR)" value={o.mrr} money note={`ARR ${taka(o.arr)}${o.institution_mrr ? ` · ${taka(o.institution_mrr)} institutions` : ""}`} />
         <Kpi i={2} icon={Users} label="Paying subscribers" value={o.paying_subscribers}
           note={`ARPU ${taka(o.arpu)} a month${o.sponsored_subscribers ? ` · ${o.sponsored_subscribers} on scholarship` : ""}`} />
         <Kpi i={3} icon={Receipt} label="Paid transactions" value={o.paid_transactions}
@@ -66,6 +66,10 @@ export default function AdminBillingPage() {
             <Health label="AI cost / student" value={o.ai_cost_per_student_30d === null ? "—" : taka(Math.round(o.ai_cost_per_student_30d))}
               hint="AI API expenses ÷ all students" />
           </dl>
+          <p className="mt-4 text-xs text-muted">
+            MRR is {taka(o.student_mrr)} from students and {taka(o.institution_mrr)} from {o.institutions_active} institution licence{o.institutions_active === 1 ? "" : "s"} ({o.seats_used} of {o.licensed_seats} seats in use
+            {o.licenses_unpaid ? `, ${o.licenses_unpaid} unpaid` : ""}). <Link href="/admin/institutions" className="font-medium text-brand-600 hover:underline">Institutions</Link>
+          </p>
           {(o.refunds_30d > 0 || o.discounts_30d > 0) && (
             <p className="mt-4 text-xs text-muted">
               Refunded {taka(o.refunds_30d)} and gave {taka(o.discounts_30d)} in coupon discounts in the last 30 days.

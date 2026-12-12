@@ -12,7 +12,7 @@ import { Switch } from "@/components/vengeance/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/vengeance/table";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import type { BillingCycle, Coupon, CouponKind, PlanAdmin, Scholarship } from "@/lib/types";
+import type { BillingCycle, Coupon, CouponKind, Partner, PlanAdmin, Scholarship } from "@/lib/types";
 
 export default function CouponsPage() {
   const coupons = useApi<Coupon[]>("/admin/coupons");
@@ -279,8 +279,10 @@ function CouponDialog({ plans, onClose, onSaved }: { plans: PlanAdmin[]; onClose
 }
 
 function ScholarshipDialog({ plans, onClose, onSaved }: { plans: PlanAdmin[]; onClose: () => void; onSaved: () => void }) {
-  const [f, setF] = useState({ email: "", plan: plans[0]?.slug ?? "plus", months: "3", sponsor: "", note: "" });
+  const [f, setF] = useState({ email: "", plan: plans[0]?.slug ?? "plus", months: "3", sponsor: "", partner: "", note: "" });
   const { save, errors, error, saving } = useSave("/admin/scholarships", onSaved);
+  const partners = useApi<Partner[]>("/admin/partners");
+  const live = (partners.data ?? []).filter((p) => p.status !== "inactive");
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
@@ -303,9 +305,19 @@ function ScholarshipDialog({ plans, onClose, onSaved }: { plans: PlanAdmin[]; on
               <Input id="s-months" inputMode="numeric" value={f.months} onChange={(e) => setF({ ...f, months: e.target.value.replace(/\D/g, "") })} />
             </Field>
           </div>
-          <Field label="Sponsor" htmlFor="s-sponsor" optional hint="Shown to the student, e.g. an NGO or company.">
-            <Input id="s-sponsor" value={f.sponsor} onChange={(e) => setF({ ...f, sponsor: e.target.value })} />
-          </Field>
+          {live.length > 0 && (
+            <Field label="Sponsoring partner" htmlFor="s-partner" optional hint="Counts towards the partner's scholarships.">
+              <Select id="s-partner" value={f.partner} onChange={(e) => setF({ ...f, partner: e.target.value })}>
+                <option value="">None</option>
+                {live.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </Select>
+            </Field>
+          )}
+          {!f.partner && (
+            <Field label="Sponsor" htmlFor="s-sponsor" optional hint="Shown to the student, e.g. an NGO or company.">
+              <Input id="s-sponsor" value={f.sponsor} onChange={(e) => setF({ ...f, sponsor: e.target.value })} />
+            </Field>
+          )}
           <Field label="Internal note" htmlFor="s-note" optional>
             <Input id="s-note" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
           </Field>
@@ -313,7 +325,7 @@ function ScholarshipDialog({ plans, onClose, onSaved }: { plans: PlanAdmin[]; on
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
           <Button loading={saving} disabled={!f.email.includes("@") || !f.months} onClick={() => save({
-            email: f.email, plan_slug: f.plan, months: Number(f.months), sponsor: f.sponsor || null, note: f.note || null,
+            email: f.email, plan_slug: f.plan, months: Number(f.months), sponsor: f.partner ? null : f.sponsor || null, partner_id: f.partner || null, note: f.note || null,
           })}>Grant</Button>
         </DialogFooter>
       </DialogContent>
