@@ -49,7 +49,6 @@ import {
 } from "@/lib/types";
 
 const delay = (i: number): CSSProperties => ({ animationDelay: `${i * 70}ms` });
-const PRIVACY = "Teachers see course progress, assessment scores and submitted projects. Never MindCare, your study planner or your email address.";
 
 export default function InstitutionPage() {
   const { user } = useAuth();
@@ -101,7 +100,6 @@ function Membership() {
         <Card className="animate-enter shadow-card">
           <CardHeader>
             <CardTitle as="h2" className="flex items-center gap-2"><Mail className="size-4 text-brand-500" aria-hidden /> Invitations</CardTitle>
-            <CardDescription>{PRIVACY}</CardDescription>
           </CardHeader>
           <CardContent>
             <ul className="divide-y divide-line">
@@ -145,7 +143,6 @@ function Membership() {
               ) : (
                 <p className="text-sm text-muted">The portal opens once IccheGhuri has verified your institution.</p>
               )}
-              <p className="text-xs text-muted">{PRIVACY}</p>
             </CardContent>
           </Card>
 
@@ -214,7 +211,7 @@ function JoinCard({ onJoined }: { onJoined: (d: InstitutionMe) => void }) {
     <Card className="animate-enter shadow-card">
       <CardHeader>
         <CardTitle as="h2">Join with a code</CardTitle>
-        <CardDescription>Ask your teacher for your institution&apos;s 8-character code. {PRIVACY}</CardDescription>
+        <CardDescription>Ask your teacher for your institution&apos;s 8-character code.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={join} className="flex flex-col gap-3 sm:flex-row sm:items-start">
@@ -433,7 +430,7 @@ function Students({ qs, isAdmin, institutionId, onChange }: { qs: string; isAdmi
     <Card className="animate-enter shadow-card">
       <CardHeader>
         <CardTitle as="h2">Student performance</CardTitle>
-        <CardDescription>{PRIVACY.replace("your study planner or your email address", "study planners or email addresses")}</CardDescription>
+        <CardDescription>Progress for every student in your institution.</CardDescription>
         <CardAction className="flex gap-2">
           <Input aria-label="Search students" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} className="h-9 w-36 sm:w-44" />
           <a href={`/api/institution/portal/students.csv${qs}`} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-sm font-medium hover:bg-muted-bg" download>
