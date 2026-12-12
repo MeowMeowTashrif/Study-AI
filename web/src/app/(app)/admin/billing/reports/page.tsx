@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
+
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { Download, FileBarChart } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { LoadError, PageHeader, Select, Spinner } from "@/components/ui";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/beui/card";
@@ -32,7 +34,11 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Financial reports" subtitle="Profit and loss by month, quarter or year, in Bangladesh time. Amounts in BDT." />
+      <PageHeader title="Financial reports" subtitle="Profit and loss by month, quarter or year, in Bangladesh time. Amounts in BDT.">
+        <Link href="/admin/billing/performance" className="inline-flex h-10 items-center gap-2 self-start rounded-xl border border-line px-4 text-sm font-medium hover:bg-muted-bg sm:self-auto">
+          <FileBarChart className="size-4" aria-hidden /> Performance report
+        </Link>
+      </PageHeader>
       <AdminBillingNav />
 
       <div className="flex flex-wrap items-center justify-between gap-3">

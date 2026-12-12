@@ -1285,3 +1285,153 @@ export interface Partner {
   scholarships_active: number;
   created_at: string;
 }
+
+// ---------- business intelligence (Business & Revenue phase 4) ----------
+
+export type Tone = "positive" | "watch" | "risk" | "info";
+
+export interface ForecastMonth {
+  month: string;
+  label: string;
+  student_mrr: number;
+  institution_mrr: number;
+  mrr: number;
+  paying: number;
+  revenue: number;
+  revenue_low: number;
+  revenue_high: number;
+  contracted_licences: number;
+  renewal_upside: number;
+  expenses: number;
+  profit: number;
+}
+
+export interface HistoryMonth {
+  month: string;
+  label: string;
+  revenue: number;
+  expenses: number;
+  profit: number;
+  institution_revenue: number;
+  student_mrr: number;
+  institution_mrr: number;
+  paying: number;
+  partial: boolean;
+}
+
+export interface Forecast {
+  currency: string;
+  history: HistoryMonth[];
+  forecast: ForecastMonth[];
+  confidence: "low" | "medium" | "high";
+  data_months: number;
+  assumptions: { monthly_churn: number; net_new_mrr_per_month: number; new_subscribers_per_month: number; expenses_per_month: number; based_on_months: string[] };
+  totals: { revenue: number; expenses: number; profit: number; renewal_upside: number; mrr_change: number };
+}
+
+export interface MovementMonth {
+  month: string;
+  label: string;
+  new: number;
+  reactivated: number;
+  renewals: number;
+  upgrades: number;
+  downgrades: number;
+  churned: number;
+  new_mrr: number;
+  expansion_mrr: number;
+  contraction_mrr: number;
+  churned_mrr: number;
+  net_new_mrr: number;
+  paying_start: number;
+  paying_end: number;
+  student_mrr: number;
+  institution_mrr: number;
+  churn_rate: number;
+  partial: boolean;
+}
+
+export interface SubscriptionAnalytics {
+  months: MovementMonth[];
+  cohorts: { month: string; label: string; students: number; retention: (number | null)[] }[];
+  mix: { plans: { plan: string; subscribers: number; mrr: number }[]; cycles: { monthly: number; yearly: number }; coupon_share_90d: number | null; avg_discount_90d: number | null };
+}
+
+export interface AiCostPlan {
+  plan: string;
+  students: number;
+  messages: number;
+  tokens: number;
+  share: number | null;
+  messages_per_student: number;
+  cost: number | null;
+  cost_per_student_month: number | null;
+  price_monthly: number;
+  cost_share_of_price: number | null;
+  daily_limit: number | null;
+  students_at_limit: number;
+  limit_days: number;
+}
+
+export interface AiCosts {
+  days: number;
+  cost_source: "expenses" | "estimate" | "none";
+  rate_per_million: number | null;
+  messages: number;
+  tokens: number;
+  active_students: number;
+  students: number;
+  tokens_per_message: number | null;
+  messages_per_active_student: number | null;
+  ai_expenses: number;
+  cost: number | null;
+  cost_per_million_tokens: number | null;
+  cost_per_message: number | null;
+  cost_per_active_student: number | null;
+  cost_per_student: number | null;
+  revenue: number;
+  cost_share_of_revenue: number | null;
+  plans: AiCostPlan[];
+  daily: { day: string; messages: number; tokens: number }[];
+}
+
+export interface RuleInsight {
+  key: string;
+  tone: Tone;
+  title: string;
+  detail: string;
+}
+
+export interface AiInsight {
+  id: string;
+  headline: string;
+  provider: string;
+  created_at: string;
+  insights?: { title: string; detail: string; tone: Exclude<Tone, "info"> }[];
+  actions?: string[];
+}
+
+export interface InsightsOut {
+  rules: RuleInsight[];
+  ai_available: boolean;
+  latest: AiInsight | null;
+  history: AiInsight[];
+}
+
+export interface Performance {
+  period: string;
+  label: string;
+  start: string;
+  end: string;
+  complete: boolean;
+  generated_at: string;
+  pnl: ReportRow;
+  previous: ReportRow;
+  changes: Record<"net_revenue" | "total_expenses" | "profit" | "transactions" | "new_paying_students", number | null>;
+  mrr: { start: number; end: number; change: number | null };
+  subscriptions: { new: number; reactivated: number; renewals: number; upgrades: number; downgrades: number; churned: number; new_mrr: number; expansion_mrr: number; contraction_mrr: number; churned_mrr: number; paying_start: number; paying_end: number };
+  students: { new: number };
+  ai: { messages: number; tokens: number; active_students: number; spend: number; cost_per_message: number | null };
+  institutions: { licences_paid: number; licence_revenue: number; partners_active: number };
+  insight: { headline: string; created_at: string } | null;
+}

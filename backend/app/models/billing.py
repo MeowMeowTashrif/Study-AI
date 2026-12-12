@@ -172,3 +172,18 @@ class Expense(IdMixin, TimestampMixin, Base):
     amount: Mapped[int] = mapped_column(Integer)  # BDT
     incurred_on: Mapped[date] = mapped_column(Date)
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class BusinessInsight(IdMixin, TimestampMixin, Base):
+    """An AI-written business summary (phase 4), kept so admins can reread it without another model call.
+
+    Written only from the aggregate `snapshot` stored alongside it: no names, emails or learning records.
+    """
+
+    __tablename__ = "business_insights"
+
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    provider: Mapped[str] = mapped_column(String(60), default="")
+    headline: Mapped[str] = mapped_column(String(300))
+    content: Mapped[dict] = mapped_column(JSON, default=dict)  # {"insights": [...], "actions": [...]}
+    snapshot: Mapped[dict] = mapped_column(JSON, default=dict)  # the numbers the model was given

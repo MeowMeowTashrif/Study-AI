@@ -188,7 +188,17 @@ def periods(kind: str, year: int, today: date) -> list[Period]:
 
 def report(db: Session, kind: str, year: int) -> dict:
     today = local_day(datetime.now(UTC))
-    rows = periods(kind, year, today)
+    rows = fill(db, periods(kind, year, today))
+    out = [p.row() for p in rows]
+    keys = ("gross_revenue", "institution_revenue", "refunds", "net_revenue", "discounts", "transactions", "new_paying_students", "total_expenses", "profit")
+    totals = {k: sum(r[k] for r in out) for k in keys}
+    totals["expenses"] = {c.value: sum(r["expenses"][c.value] for r in out) for c in ExpenseCategory}
+    totals["margin"] = pct(totals["profit"], totals["net_revenue"])
+    return {"period": kind, "year": year, "currency": "BDT", "rows": out, "totals": totals}
+
+
+def fill(db: Session, rows: list[Period]) -> list[Period]:
+    """Add payments, licence payments, refunds, first payments and expenses to consecutive periods."""
     lo, hi = day_start(rows[0].start), day_start(rows[-1].end)
 
     def find(d: date) -> Period | None:
@@ -220,12 +230,7 @@ def report(db: Session, kind: str, year: int) -> dict:
         if p := find(day):
             p.expenses[cat.value] += amount
 
-    out = [p.row() for p in rows]
-    keys = ("gross_revenue", "institution_revenue", "refunds", "net_revenue", "discounts", "transactions", "new_paying_students", "total_expenses", "profit")
-    totals = {k: sum(r[k] for r in out) for k in keys}
-    totals["expenses"] = {c.value: sum(r["expenses"][c.value] for r in out) for c in ExpenseCategory}
-    totals["margin"] = pct(totals["profit"], totals["net_revenue"])
-    return {"period": kind, "year": year, "currency": "BDT", "rows": out, "totals": totals}
+    return rows
 
 
 def report_csv(data: dict) -> str:

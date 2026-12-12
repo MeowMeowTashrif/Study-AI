@@ -13,6 +13,7 @@ from app.api.routes import (
     courses,
     google,
     institutions,
+    intelligence,
     mindcare,
     notifications,
     opportunities,
@@ -53,7 +54,7 @@ def create_app() -> FastAPI:
               opportunities.router, google.router, admin.router, projects.router, skills.router, skills.public_router,
               mindcare.router, planner.router, admin_care.router, notifications.router, teacher.router, admin_users.router,
               careers.router, billing.router, billing.admin_router,
-              institutions.router, institutions.admin_router):
+              institutions.router, institutions.admin_router, intelligence.router):
         app.include_router(r, prefix=s.api_prefix)
     return app
 

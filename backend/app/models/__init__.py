@@ -15,6 +15,7 @@ from app.models.activity import (
     SkillRecord,
 )
 from app.models.billing import (
+    BusinessInsight,
     Coupon,
     CouponRedemption,
     Expense,
@@ -41,7 +42,7 @@ from app.models.user import EmailVerification, RevokedToken, StudentProfile, Tea
 
 __all__ = [
     "AIConversation", "AIMessage", "Application", "Assessment", "AssessmentQuestion", "AssessmentResult",
-    "AuditLog", "Career", "CareerGoal", "Certificate", "ContactMessage", "Coupon", "CouponRedemption", "Course", "EducationLevel", "EmailVerification", "Expense", "GoogleConnection", "Institution", "InstitutionAssignment", "InstitutionInvite", "InstitutionLicense", "InstitutionMember", "Invoice", "KnowledgeChunk", "Language",
+    "AuditLog", "BusinessInsight", "Career", "CareerGoal", "Certificate", "ContactMessage", "Coupon", "CouponRedemption", "Course", "EducationLevel", "EmailVerification", "Expense", "GoogleConnection", "Institution", "InstitutionAssignment", "InstitutionInvite", "InstitutionLicense", "InstitutionMember", "Invoice", "KnowledgeChunk", "Language",
     "LearningProgress", "Lesson", "MentorshipSession", "MoodCheckin", "Notification", "Opportunity", "Partner", "Payment", "Project",
     "ProjectChallenge", "RevokedToken", "Role", "ScholarshipGrant", "SavedOpportunity", "SkillRecord", "StudentProfile", "StudyTask",
     "Subscription", "SubscriptionPlan", "SupportRequest", "SupportResource", "TeacherProfile", "User",
